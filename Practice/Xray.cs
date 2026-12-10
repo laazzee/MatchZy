@@ -64,7 +64,7 @@ namespace MatchZy
         // moment after the practice cfg ran, so the players stand on their spawns with a model.
         private void StartXrayDefault()
         {
-            if (!isPractice || xrayEnabled)
+            if (!isPractice || xrayEnabled || !xrayEnabledDefault.Value)
                 return;
             xrayEnabled = true;
             // The assert is quieted through a console command that runs later in the frame: make

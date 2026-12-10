@@ -39,6 +39,8 @@ namespace MatchZy
         public FakeConVar<bool> practicePreviewDefault = new("matchzy_practice_grenade_preview_default", "Practice: turn the grenade preview camera (picture-in-picture view of where a grenade lands) on for every player when practice starts or they join. Each player can still toggle it with .cam / .preview / .pip. Default: false", false);
         public FakeConVar<bool> spawnMarkersEnabledDefault = new("matchzy_spawn_markers_enabled_default", "Show the .showspawns markers automatically when practice mode starts. Default: true", true);
 
+        public FakeConVar<bool> xrayEnabledDefault = new("matchzy_practice_xray_default", "Practice: turn .xray (player and bot outlines through walls) on automatically when practice mode starts. Players can still toggle it with .xray. Default: true", true);
+
 
         // Coach viewing-spot source. 1 = use a spawns/coach/<map>.json spot when one exists (hand-tuned
         // override via .savecoachspawn), otherwise compute it. 2 = always compute the spot behind the

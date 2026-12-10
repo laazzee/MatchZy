@@ -377,7 +377,8 @@ namespace MatchZy
             GetSpawns();
             ResetPracticeExtras();
             AddTimer(1.5f, () => { if (isPractice) WarmSpawnFloorCache(); }, TimerFlags.STOP_ON_MAPCHANGE);
-            AddTimer(2.0f, StartXrayDefault, TimerFlags.STOP_ON_MAPCHANGE);
+            if (xrayEnabledDefault.Value)
+                AddTimer(2.0f, StartXrayDefault, TimerFlags.STOP_ON_MAPCHANGE);
             if (spawnMarkersEnabledDefault.Value)
                 AddTimer(2.0f, () => { if (isPractice) ShowAllSpawnMarkers(); }, TimerFlags.STOP_ON_MAPCHANGE);
             // Not in this frame: the practice cfg above runs on a later frame, and every notify cvar

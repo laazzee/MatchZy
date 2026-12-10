@@ -4,9 +4,16 @@ on:
   schedule:
     - cron: "0 6 * * *"
   workflow_dispatch:
+    inputs:
+      force_build:
+        description: "Trigger Build and Release even if ModuleVersion did not change"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   sync:
@@ -27,6 +34,19 @@ jobs:
           git remote add upstream https://github.com/mrc4tt/MatchZy.git || git remote set-url upstream https://github.com/mrc4tt/MatchZy.git
           git fetch upstream main
 
+      - name: Check ModuleVersion change
+        id: version_check
+        run: |
+          OLD_VERSION=$(grep -oP 'ModuleVersion\s*=>\s*"\K[^"]*' Core/MatchZy.cs || true)
+          NEW_VERSION=$(git show upstream/main:Core/MatchZy.cs | grep -oP 'ModuleVersion\s*=>\s*"\K[^"]*' || true)
+          echo "old_version=$OLD_VERSION"
+          echo "new_version=$NEW_VERSION"
+          if [ -n "$NEW_VERSION" ] && [ "$OLD_VERSION" != "$NEW_VERSION" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Update fork main from upstream
         run: |
           git merge --no-edit upstream/main
@@ -42,3 +62,11 @@ jobs:
             exit 1
           fi
           git push --force-with-lease origin fix/practice-xray-and-bot-kick
+
+      - name: Trigger Build and Release
+        if: steps.version_check.outputs.changed == 'true' || inputs.force_build == true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh workflow run release.yml --ref fix/practice-xray-and-bot-kick

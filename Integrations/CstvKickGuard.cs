@@ -52,10 +52,11 @@ namespace MatchZy
             {
                 int team = hook.GetParam<int>(0);
                 // Practice manages its bots itself (it pins bot_quota and kicks extras by userid).
-                // While a .bot is being added the quota can briefly count one bot too many; that
-                // trim used to land on SourceTV (team 0) and now, with team 0 skipped, it would
-                // kick the practice bot just placed. So in practice the quota kicks nobody.
-                if (isPractice)
+                // While a .bot is being added (isSpawningBot) the quota can briefly count one bot
+                // too many; that trim used to land on SourceTV (team 0) and now, with team 0
+                // skipped, it would kick the practice bot just placed. Only block team kicks during
+                // that spawn window so bot_kick / bot_quota 0 / .nobots still work normally.
+                if (isPractice && isSpawningBot)
                 {
                     hook.SetReturn(false);
                     return HookResult.Stop;

@@ -52,16 +52,16 @@ jobs:
           git merge --no-edit upstream/main
           git push origin main
 
-      - name: Rebase fix/practice-xray-and-bot-kick onto upstream/main
+      - name: Rebase fork-patches onto upstream/main
         run: |
-          git fetch origin fix/practice-xray-and-bot-kick
-          git checkout -B fix/practice-xray-and-bot-kick origin/fix/practice-xray-and-bot-kick
+          git fetch origin fork-patches
+          git checkout -B fork-patches origin/fork-patches
           if ! git rebase upstream/main; then
             git rebase --abort
-            echo "::error::Rebase conflict on fix/practice-xray-and-bot-kick. Run 'git sync' locally to resolve."
+            echo "::error::Rebase conflict on fork-patches. Run 'git sync' locally to resolve."
             exit 1
           fi
-          git push --force-with-lease origin fix/practice-xray-and-bot-kick
+          git push --force-with-lease origin fork-patches
 
       - name: Trigger Build and Release
         if: steps.version_check.outputs.changed == 'true' || inputs.force_build == true
@@ -69,4 +69,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh workflow run release.yml --ref fix/practice-xray-and-bot-kick
+          gh workflow run release.yml --ref fork-patches

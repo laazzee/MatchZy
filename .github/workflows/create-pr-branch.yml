@@ -1,0 +1,108 @@
+name: Create Upstream PR Branch
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch_name:
+        description: "Target branch name on this fork for the PR"
+        required: true
+        type: string
+        default: "pr/upstream"
+      commit_sha:
+        description: "Optional commit SHA from fork-patches (leave empty to include all non-fork-meta commits)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    name: Prepare clean PR branch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Fetch upstream and fork-patches
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/mrc4tt/MatchZy.git || git remote set-url upstream https://github.com/mrc4tt/MatchZy.git
+          git fetch upstream main
+          git fetch origin fork-patches
+
+      - name: Build clean PR branch
+        env:
+          BRANCH_NAME: ${{ inputs.branch_name }}
+          COMMIT_SHA: ${{ inputs.commit_sha }}
+          REPO_OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+
+          git checkout -B "$BRANCH_NAME" upstream/main
+
+          strip_fork_files() {
+            git reset -q HEAD -- FORK_CHANGES.md .github/workflows/release.yml 2>/dev/null || true
+            rm -f FORK_CHANGES.md
+            git checkout upstream/main -- .github/workflows/release.yml 2>/dev/null || true
+          }
+
+          apply_commit() {
+            local sha="$1"
+            local files
+            files=$(git diff-tree --no-commit-id --name-only -r "$sha" | grep -vE '^(FORK_CHANGES\.md|\.github/workflows/release\.yml)$' || true)
+            if [ -z "$files" ]; then
+              echo "Skipping fork-only commit $sha"
+              return 0
+            fi
+
+            echo "Applying $sha ($(git log -1 --format=%s "$sha"))"
+            if ! git cherry-pick --no-commit "$sha"; then
+              strip_fork_files
+              if git diff --name-only --diff-filter=U | grep -q .; then
+                echo "::error::Cherry-pick conflict on $sha. Create the PR branch locally."
+                exit 1
+              fi
+            fi
+            strip_fork_files
+            if git diff --cached --quiet; then
+              echo "Nothing left to commit for $sha after stripping fork files"
+              return 0
+            fi
+            git commit --no-edit -C "$sha"
+          }
+
+          if [ -n "$COMMIT_SHA" ]; then
+            apply_commit "$COMMIT_SHA"
+          else
+            for sha in $(git rev-list --reverse upstream/main..origin/fork-patches); do
+              apply_commit "$sha"
+            done
+          fi
+
+          COUNT=$(git rev-list --count upstream/main..HEAD)
+          if [ "$COUNT" -eq 0 ]; then
+            echo "::error::No upstream-applicable commits found."
+            exit 1
+          fi
+
+          git push --force origin "HEAD:refs/heads/$BRANCH_NAME"
+
+          PR_URL="https://github.com/mrc4tt/MatchZy/compare/main...${REPO_OWNER}:${BRANCH_NAME}?expand=1"
+          {
+            echo "### Clean PR branch ready: \`$BRANCH_NAME\`"
+            echo ""
+            echo "**Commits included ($COUNT):**"
+            echo '```'
+            git log --oneline upstream/main..HEAD
+            echo '```'
+            echo ""
+            echo "[Open Pull Request to mrc4tt/MatchZy]($PR_URL)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "PR URL: $PR_URL"

@@ -1811,6 +1811,7 @@ namespace MatchZy
                     if (isPractice && victim!.IsBot && !attacker!.IsBot)
                     {
                         HandlePracticeBotDamageChat(attacker!, victim, @event);
+                        OnPracticeSprayBotHurt(attacker!, victim, @event);
                         return HookResult.Continue;
                     }
 

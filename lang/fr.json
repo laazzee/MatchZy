@@ -989,5 +989,7 @@
     "matchzy.dmg.line": "{green}À: [{0} / {1} touches]{default} {red}De: [{2} / {3} touches]{default} - {4} ({green}{5} hp{default})",
     "matchzy.dmg.killed": "{green}À: [{0} / {1} touches]{default} {red}De: [{2} / {3} touches]{default} - {4} ({red}tué{default})",
     "matchzy.dmg.dead": "{green}À: [{0} / {1} touches]{default} {red}De: [{2} / {3} touches]{default} - {4} ({grey}mort{default})",
-    "matchzy.px.damageinfo": "Infos dégâts en entraînement : {green}{0}{default}"
+    "matchzy.px.damageinfo": "Infos dégâts en entraînement : {green}{0}{default}",
+    "matchzy.px.sprayon": "Suivi du spray : {green}ACTIVÉ{default} (résumé après chaque rafale sur un bot)",
+    "matchzy.px.sprayoff": "Suivi du spray : {red}DÉSACTIVÉ{default}"
 }

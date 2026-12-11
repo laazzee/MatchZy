@@ -989,5 +989,7 @@
     "matchzy.dmg.line": "{green}Do: [{0} / {1} trafień]{default} {red}Od: [{2} / {3} trafień]{default} - {4} ({green}{5} hp{default})",
     "matchzy.dmg.killed": "{green}Do: [{0} / {1} trafień]{default} {red}Od: [{2} / {3} trafień]{default} - {4} ({red}zabity{default})",
     "matchzy.dmg.dead": "{green}Do: [{0} / {1} trafień]{default} {red}Od: [{2} / {3} trafień]{default} - {4} ({grey}martwy{default})",
-    "matchzy.px.damageinfo": "Informacje o obrażeniach w treningu: {green}{0}{default}"
+    "matchzy.px.damageinfo": "Informacje o obrażeniach w treningu: {green}{0}{default}",
+    "matchzy.px.sprayon": "Śledzenie spraya: {green}WŁ.{default} (podsumowanie po każdej serii w bota)",
+    "matchzy.px.sprayoff": "Śledzenie spraya: {red}WYŁ.{default}"
 }

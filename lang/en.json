@@ -989,5 +989,7 @@
     "matchzy.dmg.line": "{green}To: [{0} / {1} hits]{default} {red}From: [{2} / {3} hits]{default} - {4} ({green}{5} hp{default})",
     "matchzy.dmg.killed": "{green}To: [{0} / {1} hits]{default} {red}From: [{2} / {3} hits]{default} - {4} ({red}killed{default})",
     "matchzy.dmg.dead": "{green}To: [{0} / {1} hits]{default} {red}From: [{2} / {3} hits]{default} - {4} ({grey}dead{default})",
-    "matchzy.px.damageinfo": "Practice damage info: {green}{0}{default}"
+    "matchzy.px.damageinfo": "Practice damage info: {green}{0}{default}",
+    "matchzy.px.sprayon": "Spray tracker: {green}ON{default} (summaries print after each burst on a bot)",
+    "matchzy.px.sprayoff": "Spray tracker: {red}OFF{default}"
 }

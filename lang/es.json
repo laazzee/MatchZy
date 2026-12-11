@@ -989,5 +989,7 @@
     "matchzy.dmg.line": "{green}A: [{0} / {1} impactos]{default} {red}De: [{2} / {3} impactos]{default} - {4} ({green}{5} hp{default})",
     "matchzy.dmg.killed": "{green}A: [{0} / {1} impactos]{default} {red}De: [{2} / {3} impactos]{default} - {4} ({red}eliminado{default})",
     "matchzy.dmg.dead": "{green}A: [{0} / {1} impactos]{default} {red}De: [{2} / {3} impactos]{default} - {4} ({grey}muerto{default})",
-    "matchzy.px.damageinfo": "Info de daño en práctica: {green}{0}{default}"
+    "matchzy.px.damageinfo": "Info de daño en práctica: {green}{0}{default}",
+    "matchzy.px.sprayon": "Rastreador de spray: {green}ACTIVO{default} (resumen tras cada ráfaga a un bot)",
+    "matchzy.px.sprayoff": "Rastreador de spray: {red}INACTIVO{default}"
 }

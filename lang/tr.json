@@ -989,5 +989,7 @@
     "matchzy.dmg.line": "{green}Verilen: [{0} / {1} isabet]{default} {red}Alınan: [{2} / {3} isabet]{default} - {4} ({green}{5} hp{default})",
     "matchzy.dmg.killed": "{green}Verilen: [{0} / {1} isabet]{default} {red}Alınan: [{2} / {3} isabet]{default} - {4} ({red}öldürdün{default})",
     "matchzy.dmg.dead": "{green}Verilen: [{0} / {1} isabet]{default} {red}Alınan: [{2} / {3} isabet]{default} - {4} ({grey}ölü{default})",
-    "matchzy.px.damageinfo": "Antrenman hasar bilgisi: {green}{0}{default}"
+    "matchzy.px.damageinfo": "Antrenman hasar bilgisi: {green}{0}{default}",
+    "matchzy.px.sprayon": "Spray takibi: {green}AÇIK{default} (bota her seri atıştan sonra özet yazılır)",
+    "matchzy.px.sprayoff": "Spray takibi: {red}KAPALI{default}"
 }

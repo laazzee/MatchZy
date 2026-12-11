@@ -42,6 +42,7 @@ namespace MatchZy
         public FakeConVar<bool> xrayEnabledDefault = new("matchzy_practice_xray_default", "Practice: turn .xray (player and bot outlines through walls) on automatically when practice mode starts. Players can still toggle it with .xray. Default: true", true);
         public FakeConVar<string> practiceDamageChat = new("matchzy_practice_damage_chat", "Practice: bot damage chat readout default for players who have not set .damageinfo. \"detailed\" (damage, HP, hitgroup, armor, distance), \"simple\" (damage and HP only), or \"off\". Default: detailed", "detailed");
         public FakeConVar<float> practiceBotRespawnDelay = new("matchzy_practice_bot_respawn_delay", "Practice: delay in seconds before a dead practice bot respawns when .botrespawn is on (clamped to 0.1-60s). Default: 0.1", 0.1f);
+        public FakeConVar<bool> practiceSprayDefault = new("matchzy_practice_spray_default", "Practice: enable .spray / .recoil live spray accuracy summary automatically when practice starts. Players can still toggle it with .spray. Default: false", false);
 
 
         // Coach viewing-spot source. 1 = use a spawns/coach/<map>.json spot when one exists (hand-tuned

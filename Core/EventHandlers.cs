@@ -383,6 +383,7 @@ public partial class MatchZy
             // Cleanup practice mode data
             noFlashList.Remove(userId);
             practiceDamageInfoOverrides.Remove(userId);
+            ClearPlayerSprayState(userId);
             lastGrenadesData.Remove(userId);
             lastGrenadeBackCursor.Remove(userId);
             lastSpawnMarkerUseTime.Remove(userId);

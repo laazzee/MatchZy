@@ -181,8 +181,11 @@ namespace MatchZy
             string botName = bot.PlayerName;
             Server.NextFrame(() =>
             {
-                if (IsPlayerValid(bot) && bot.PawnIsAlive)
-                    GiveBotGun(bot, weapon);
+                if (!isPractice || !IsPlayerValid(bot) || !bot.PawnIsAlive)
+                    return;
+                if (bot.UserId.HasValue && botGunOverrides.TryGetValue(bot.UserId.Value, out var latest) && latest != weapon)
+                    return;
+                GiveBotGun(bot, weapon);
             });
             ReplyToUserCommand(player, Localizer.ForPlayer(player, "matchzy.px.botgunset", botName, weapon.Substring("weapon_".Length)));
         }
@@ -204,7 +207,9 @@ namespace MatchZy
         }
 
         // Replace the gun in the weapon's slot (a pistol replaces the pistol, anything else the
-        // primary), then switch to it. The old one is removed with entity-IO Kill, never Remove().
+        // primary), then switch to it. Holster to knife and wait one frame after entity-IO Kill
+        // before calling GiveNamedItem in the same slot; killing and giving in the same frame can
+        // crash the server when the replaced weapon is active or still in MyWeapons.
         private void GiveBotGun(CCSPlayerController bot, string weapon)
         {
             var services = bot.PlayerPawn.Value?.WeaponServices;
@@ -219,10 +224,31 @@ namespace MatchZy
                 if (w != null && w.IsValid && slotSet.Contains(w.DesignerName))
                     held.Add(w.DesignerName);
             }
-            foreach (var name in held.Distinct())
-                RemoveWeaponByName(bot, name);
-            bot.GiveNamedItem(weapon);
-            bot.ExecuteClientCommandFromServer(pistol ? "slot2" : "slot1");
+
+            void GrantAndEquip()
+            {
+                if (!isPractice || !IsPlayerValid(bot) || !bot.PawnIsAlive)
+                    return;
+                if (bot.UserId.HasValue && botGunOverrides.TryGetValue(bot.UserId.Value, out var latest) && latest != weapon)
+                    return;
+                bot.GiveNamedItem(weapon);
+                if (!SwitchWeaponNative(bot, weapon))
+                    EquipWeaponByName(bot, weapon);
+            }
+
+            if (held.Count > 0)
+            {
+                string? knife = bot.PlayerPawn.Value != null ? OwnedKnifeName(bot.PlayerPawn.Value) : null;
+                if (knife != null && !SwitchWeaponNative(bot, knife))
+                    EquipWeaponByName(bot, knife);
+                foreach (var name in held.Distinct())
+                    RemoveWeaponByName(bot, name);
+                Server.NextFrame(GrantAndEquip);
+            }
+            else
+            {
+                GrantAndEquip();
+            }
         }
 
         // Respawn: put the bot's armor and gun back once the engine has handed out the defaults.

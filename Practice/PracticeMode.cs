@@ -5203,6 +5203,7 @@ namespace MatchZy
             namedPlayerPositions.Remove(uid);
             flashTestList.Remove(uid);
             noFlashList.Remove(uid);
+            practiceDamageInfoOverrides.Remove(uid);
             lastSpawnMarkerUseTime.Remove(uid);
             ForgetBotLoadout(uid);
             // The leaver's override can be what kept buddha off (or the regen timer on); re-derive

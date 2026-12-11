@@ -988,5 +988,6 @@
     "matchzy.hint.usereadykey": "¡Pulsa E o escribe .ready para marcarte como listo!",
     "matchzy.dmg.line": "{green}A: [{0} / {1} impactos]{default} {red}De: [{2} / {3} impactos]{default} - {4} ({green}{5} hp{default})",
     "matchzy.dmg.killed": "{green}A: [{0} / {1} impactos]{default} {red}De: [{2} / {3} impactos]{default} - {4} ({red}eliminado{default})",
-    "matchzy.dmg.dead": "{green}A: [{0} / {1} impactos]{default} {red}De: [{2} / {3} impactos]{default} - {4} ({grey}muerto{default})"
+    "matchzy.dmg.dead": "{green}A: [{0} / {1} impactos]{default} {red}De: [{2} / {3} impactos]{default} - {4} ({grey}muerto{default})",
+    "matchzy.px.damageinfo": "Info de daño en práctica: {green}{0}{default}"
 }

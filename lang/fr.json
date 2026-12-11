@@ -988,5 +988,6 @@
     "matchzy.hint.usereadykey": "Appuie sur E ou tape .ready pour te mettre prêt !",
     "matchzy.dmg.line": "{green}À: [{0} / {1} touches]{default} {red}De: [{2} / {3} touches]{default} - {4} ({green}{5} hp{default})",
     "matchzy.dmg.killed": "{green}À: [{0} / {1} touches]{default} {red}De: [{2} / {3} touches]{default} - {4} ({red}tué{default})",
-    "matchzy.dmg.dead": "{green}À: [{0} / {1} touches]{default} {red}De: [{2} / {3} touches]{default} - {4} ({grey}mort{default})"
+    "matchzy.dmg.dead": "{green}À: [{0} / {1} touches]{default} {red}De: [{2} / {3} touches]{default} - {4} ({grey}mort{default})",
+    "matchzy.px.damageinfo": "Infos dégâts en entraînement : {green}{0}{default}"
 }

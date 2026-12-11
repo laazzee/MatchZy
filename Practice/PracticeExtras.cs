@@ -189,6 +189,7 @@ namespace MatchZy
             ResetStrats();
             ResetUtilityExpire();
             ResetSmokeSpawnTimer();
+            ResetPracticeDamageInfo();
         }
 
         /// <summary>
@@ -251,6 +252,7 @@ namespace MatchZy
                 case ".kevlar": HandleBotArmorCommand(player, helmet: false); return true;
                 case ".armor": HandleBotArmorCommand(player, helmet: true); return true;
                 case ".botgun": HandleBotGunCommand(player, arg); return true;
+                case ".damageinfo": HandleDamageInfoCommand(player, arg); return true;
                 case ".dismiss": OnDismissConsoleCommand(player, null); return true;
                 case ".dismissall": OnDismissAllConsoleCommand(player, null); return true;
                 case ".runboost": OnRunBoostConsoleCommand(player, null); return true;

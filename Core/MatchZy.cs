@@ -1810,9 +1810,7 @@ namespace MatchZy
 
                     if (isPractice && victim!.IsBot && !attacker!.IsBot)
                     {
-                        int damage = @event.DmgHealth;
-                        int postDamageHealth = @event.Health;
-                        PrintToPlayerChat(attacker!, Localizer.ForPlayer(attacker!, "matchzy.pracc.damage", damage, victim.PlayerName, postDamageHealth));
+                        HandlePracticeBotDamageChat(attacker!, victim, @event);
                         return HookResult.Continue;
                     }
 

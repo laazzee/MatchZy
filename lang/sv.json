@@ -988,5 +988,6 @@
     "matchzy.hint.usereadykey": "Tryck E eller skriv .ready för att bli redo!",
     "matchzy.dmg.line": "{green}Till: [{0} / {1} träffar]{default} {red}Från: [{2} / {3} träffar]{default} - {4} ({green}{5} hp{default})",
     "matchzy.dmg.killed": "{green}Till: [{0} / {1} träffar]{default} {red}Från: [{2} / {3} träffar]{default} - {4} ({red}dödad{default})",
-    "matchzy.dmg.dead": "{green}Till: [{0} / {1} träffar]{default} {red}Från: [{2} / {3} träffar]{default} - {4} ({grey}död{default})"
+    "matchzy.dmg.dead": "{green}Till: [{0} / {1} träffar]{default} {red}Från: [{2} / {3} träffar]{default} - {4} ({grey}död{default})",
+    "matchzy.px.damageinfo": "Skadeinfo i övning: {green}{0}{default}"
 }

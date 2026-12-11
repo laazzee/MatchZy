@@ -988,5 +988,6 @@
     "matchzy.hint.usereadykey": "Hazır olmak için E'ye bas veya .ready yaz!",
     "matchzy.dmg.line": "{green}Verilen: [{0} / {1} isabet]{default} {red}Alınan: [{2} / {3} isabet]{default} - {4} ({green}{5} hp{default})",
     "matchzy.dmg.killed": "{green}Verilen: [{0} / {1} isabet]{default} {red}Alınan: [{2} / {3} isabet]{default} - {4} ({red}öldürdün{default})",
-    "matchzy.dmg.dead": "{green}Verilen: [{0} / {1} isabet]{default} {red}Alınan: [{2} / {3} isabet]{default} - {4} ({grey}ölü{default})"
+    "matchzy.dmg.dead": "{green}Verilen: [{0} / {1} isabet]{default} {red}Alınan: [{2} / {3} isabet]{default} - {4} ({grey}ölü{default})",
+    "matchzy.px.damageinfo": "Antrenman hasar bilgisi: {green}{0}{default}"
 }

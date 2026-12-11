@@ -988,5 +988,6 @@
     "matchzy.hint.usereadykey": "Aperte E ou digite .ready para ficar pronto!",
     "matchzy.dmg.line": "{green}Para: [{0} / {1} acertos]{default} {red}De: [{2} / {3} acertos]{default} - {4} ({green}{5} hp{default})",
     "matchzy.dmg.killed": "{green}Para: [{0} / {1} acertos]{default} {red}De: [{2} / {3} acertos]{default} - {4} ({red}abatido{default})",
-    "matchzy.dmg.dead": "{green}Para: [{0} / {1} acertos]{default} {red}De: [{2} / {3} acertos]{default} - {4} ({grey}morto{default})"
+    "matchzy.dmg.dead": "{green}Para: [{0} / {1} acertos]{default} {red}De: [{2} / {3} acertos]{default} - {4} ({grey}morto{default})",
+    "matchzy.px.damageinfo": "Info de dano no treino: {green}{0}{default}"
 }

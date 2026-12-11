@@ -30,7 +30,8 @@ namespace MatchZy
         // drops, death notices, the other death handlers), and a respawn there re-enters the
         // engine mid-teardown. A few ticks later the death is fully processed and the respawn is
         // the same call .botrespawn already makes.
-        private const float PracticeBotRespawnDelay = 0.1f;
+        private const float MinPracticeBotRespawnDelay = 0.1f;
+        private const float MaxPracticeBotRespawnDelay = 60.0f;
 
         [ConsoleCommand("css_botrespawn", "Toggle whether practice bots respawn after dying")]
         public void OnBotRespawnConsoleCommand(CCSPlayerController? player, CommandInfo command)
@@ -133,10 +134,14 @@ namespace MatchZy
                     if (tracked)
                     {
                         var b = victim;
-                        AddTimer(PracticeBotRespawnDelay, () =>
+                        float rawDelay = practiceBotRespawnDelay.Value;
+                        float delay = float.IsFinite(rawDelay)
+                            ? Math.Clamp(rawDelay, MinPracticeBotRespawnDelay, MaxPracticeBotRespawnDelay)
+                            : MinPracticeBotRespawnDelay;
+                        AddTimer(delay, () =>
                         {
                             // Still ours? .nobots / a kick in between removes it from the list.
-                            if (!botRespawnEnabled || !b.IsValid || !b.UserId.HasValue)
+                            if (!isPractice || isDryRun || !botRespawnEnabled || !b.IsValid || !b.UserId.HasValue)
                                 return;
                             lock (_botsDictLock)
                             {

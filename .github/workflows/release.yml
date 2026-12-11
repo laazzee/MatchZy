@@ -4,7 +4,16 @@ name: Build and Release
 # Kept for forks and as a fallback: Actions -> Build and Release -> Run workflow releases the
 # ModuleVersion in Core/MatchZy.cs.
 on:
+  push:
+    branches:
+      - fork-patches
+    paths-ignore:
+      - 'FORK_CHANGES.md'
   workflow_dispatch:
+
+concurrency:
+  group: release-fork-patches
+  cancel-in-progress: false
 
 # Needed by softprops/action-gh-release to create the GitHub release.
 permissions:
@@ -30,20 +39,29 @@ jobs:
       - name: Get MatchZy Version
         id: matchzy_version
         env:
-          # Through the environment, not pasted into the script: a ref name is free text.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          VERSION=$(grep -oP 'ModuleVersion\s*=>\s*"\K[^"]*' Core/MatchZy.cs)
-          if [ -z "$VERSION" ]; then
+          BASE_VERSION=$(grep -oP 'ModuleVersion\s*=>\s*"\K[^"]*' Core/MatchZy.cs)
+          if [ -z "$BASE_VERSION" ]; then
             echo "Error: Could not extract version from Core/MatchZy.cs"
             exit 1
           fi
-          # A tag must match the version in the code, or the release and its zip would be mislabelled.
-          if [ "$REF_TYPE" = "tag" ] && [ "$REF_NAME" != "$VERSION" ]; then
-            echo "Error: tag $REF_NAME does not match ModuleVersion $VERSION in Core/MatchZy.cs"
-            exit 1
-          fi
+          # Compute next fork build number (<upstream>.<N>) so fork releases are distinct from
+          # upstream and parseable by System.Version ([version]::TryParse).
+          MAX_N=0
+          for tag in $(git tag -l "${BASE_VERSION}.*"; gh release list --limit 100 --json tagName -q '.[].tagName' 2>/dev/null || true); do
+            if [[ "$tag" =~ ^${BASE_VERSION//./\\.}\.([0-9]+)$ ]]; then
+              n="${BASH_REMATCH[1]}"
+              if [ "$n" -gt "$MAX_N" ]; then
+                MAX_N="$n"
+              fi
+            fi
+          done
+          VERSION="${BASE_VERSION}.$((MAX_N + 1))"
+          echo "UPSTREAM_VERSION=$BASE_VERSION" >> $GITHUB_ENV
           echo "MATCHZY_VERSION=$VERSION" >> $GITHUB_ENV
           echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
 
@@ -51,6 +69,29 @@ jobs:
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0"
+
+      - name: Lint language files
+        run: |
+          python3 - <<'PY'
+          import glob, json, os, sys
+          files = {os.path.basename(p)[:-5]: p for p in sorted(glob.glob("lang/*.json"))}
+          data = {}
+          for name, path in files.items():
+              with open(path, encoding="utf-8") as f:
+                  data[name] = json.load(f)
+          base = set(data["en"])
+          ok = True
+          for name, keys in data.items():
+              missing = base - set(keys)
+              extra = set(keys) - base
+              for k in sorted(missing):
+                  print(f"::error file={files[name]}::missing key {k} (present in en.json)")
+                  ok = False
+              for k in sorted(extra):
+                  print(f"::error file={files[name]}::key {k} is not in en.json")
+                  ok = False
+          sys.exit(0 if ok else 1)
+          PY
 
       - name: Unit tests
         run: dotnet test tests/MatchZy.Tests -c Release
@@ -62,7 +103,7 @@ jobs:
           # are no longer shipped - install CounterStrikeSharp separately on the server.
           # MatchZyZip=false: skip the local-zip target in MatchZy.csproj (also skipped via CI=true);
           # this step builds the release zip itself below.
-          dotnet publish -c Release -r linux-x64 --self-contained false -o package/addons/counterstrikesharp/plugins/MatchZy -p:MatchZyZip=false
+          dotnet publish -c Release -r linux-x64 --self-contained false -o package/addons/counterstrikesharp/plugins/MatchZy -p:MatchZyZip=false -p:Version=${{ env.MATCHZY_VERSION }} -p:FileVersion=${{ env.MATCHZY_VERSION }} -p:InformationalVersion=${{ env.MATCHZY_VERSION }}
           # Nothing is shipped under cfg/: extracting an update over an existing install must never
           # overwrite an admin's files (config.cfg, mode cfgs, admins.json, database.json, ...), and a
           # cfg/MatchZy/ folder in the zip also created a second folder on servers that use
@@ -96,8 +137,9 @@ jobs:
           # the rest. Docs links in the bullets point to the docs site (relative .md links break on
           # GitHub). Empty when the section is missing; the release then only gets the links.
           VER="${{ env.MATCHZY_VERSION }}"
+          BASE_VER="${{ env.UPSTREAM_VERSION }}"
           CHANGELOG_URL="${{ github.server_url }}/${{ github.repository }}/blob/$VER/CHANGELOG.md"
-          python3 tools/whats-new-section.py "$VER" > whats-new-section.md
+          python3 tools/whats-new-section.py "$BASE_VER" > whats-new-section.md
           {
             echo "Download \`MatchZy-$VER.zip\` below and extract it into \`game/csgo/\`. The zip holds no \`cfg/\` files, so your own are not replaced."
             echo
@@ -106,9 +148,13 @@ jobs:
               echo
             fi
             # Settings added to config.cfg and defaults changed since the last release.
-            python3 tools/config-notes.py "$VER" "${{ github.repository }}" > config-section.md || true
+            python3 tools/config-notes.py "$BASE_VER" "${{ github.repository }}" > config-section.md || true
             if [ -s config-section.md ]; then
               cat config-section.md
+              echo
+            fi
+            if [ -s FORK_CHANGES.md ]; then
+              cat FORK_CHANGES.md
               echo
             fi
             echo "**What's new:** https://matchzy.miksen.me/whats-new/ · **Full changelog:** [CHANGELOG.md]($CHANGELOG_URL)"

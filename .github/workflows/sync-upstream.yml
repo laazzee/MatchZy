@@ -6,18 +6,23 @@ on:
   workflow_dispatch:
     inputs:
       force_build:
-        description: "Trigger Build and Release even if ModuleVersion did not change"
+        description: "Trigger Build and Release even if fork already has a release for this upstream version"
         required: false
         type: boolean
         default: false
 
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
 permissions:
   contents: write
   actions: write
+  issues: write
 
 jobs:
   sync:
-    name: Sync main and rebase fix branch
+    name: Sync main and rebase fork-patches
     runs-on: ubuntu-latest
     steps:
       - name: Checkout main
@@ -32,39 +37,131 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git remote add upstream https://github.com/mrc4tt/MatchZy.git || git remote set-url upstream https://github.com/mrc4tt/MatchZy.git
-          git fetch upstream main
 
-      - name: Check ModuleVersion change
-        id: version_check
+      - name: Check latest upstream release
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          OLD_VERSION=$(grep -oP 'ModuleVersion\s*=>\s*"\K[^"]*' Core/MatchZy.cs || true)
-          NEW_VERSION=$(git show upstream/main:Core/MatchZy.cs | grep -oP 'ModuleVersion\s*=>\s*"\K[^"]*' || true)
-          echo "old_version=$OLD_VERSION"
-          echo "new_version=$NEW_VERSION"
-          if [ -n "$NEW_VERSION" ] && [ "$OLD_VERSION" != "$NEW_VERSION" ]; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Update fork main from upstream
-        run: |
-          git merge --no-edit upstream/main
-          git push origin main
-
-      - name: Rebase fork-patches onto upstream/main
-        run: |
-          git fetch origin fork-patches
-          git checkout -B fork-patches origin/fork-patches
-          if ! git rebase upstream/main; then
-            git rebase --abort
-            echo "::error::Rebase conflict on fork-patches. Run 'git sync' locally to resolve."
+          UPSTREAM_TAG=$(gh release list --repo mrc4tt/MatchZy --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName')
+          if [ -z "$UPSTREAM_TAG" ]; then
+            echo "::error::Could not determine latest release tag from mrc4tt/MatchZy."
             exit 1
           fi
+          UPSTREAM_VER="${UPSTREAM_TAG#v}"
+          echo "Latest upstream release: $UPSTREAM_TAG (version $UPSTREAM_VER)"
+
+          HAS_RELEASE="false"
+          for tag in $(gh release list --limit 100 --json tagName -q '.[].tagName' 2>/dev/null || true); do
+            if [[ "$tag" =~ ^${UPSTREAM_VER//./\\.}\.[0-9]+$ ]]; then
+              HAS_RELEASE="true"
+              break
+            fi
+          done
+
+          if [ "$HAS_RELEASE" = "false" ] || [ "${{ inputs.force_build }}" = "true" ]; then
+            NEEDS_SYNC="true"
+          else
+            NEEDS_SYNC="false"
+            echo "Fork already has a release for $UPSTREAM_TAG. Nothing to do."
+          fi
+
+          echo "upstream_tag=$UPSTREAM_TAG" >> "$GITHUB_OUTPUT"
+          echo "upstream_ver=$UPSTREAM_VER" >> "$GITHUB_OUTPUT"
+          echo "has_release=$HAS_RELEASE" >> "$GITHUB_OUTPUT"
+          echo "needs_sync=$NEEDS_SYNC" >> "$GITHUB_OUTPUT"
+
+      - name: Rebase fork-patches onto upstream release
+        id: rebase
+        if: steps.check.outputs.needs_sync == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          UPSTREAM_TAG: ${{ steps.check.outputs.upstream_tag }}
+        run: |
+          git fetch upstream "refs/tags/${UPSTREAM_TAG}:refs/tags/${UPSTREAM_TAG}"
+          git fetch origin fork-patches
+          OLD_FORK_SHA=$(git rev-parse origin/fork-patches)
+          git checkout -B fork-patches origin/fork-patches
+
+          if ! git rebase --empty=drop "refs/tags/${UPSTREAM_TAG}"; then
+            CONFLICT_COMMIT=$(git show --no-patch --format="%h %s" REBASE_HEAD 2>/dev/null || echo "unknown")
+            CONFLICT_FILES=$(git diff --name-only --diff-filter=U || true)
+            git rebase --abort
+
+            gh label create sync-conflict --color D93F0B --description "Automated upstream sync conflict" 2>/dev/null || true
+            EXISTING_ISSUE=$(gh issue list --label sync-conflict --state open --limit 1 --json number --jq '.[0].number // ""')
+
+            BODY=$(cat <<EOF
+          Automated rebase of \`fork-patches\` onto upstream release \`${UPSTREAM_TAG}\` hit a conflict.
+
+          **Conflicting commit:** \`${CONFLICT_COMMIT}\`
+          **Conflicting files:**
+          \`\`\`
+          ${CONFLICT_FILES:-unknown}
+          \`\`\`
+
+          ### How to resolve locally
+          \`\`\`bash
+          git fetch upstream --tags
+          git checkout fork-patches
+          git rebase --empty=drop ${UPSTREAM_TAG}
+          # resolve conflicts, then:
           git push --force-with-lease origin fork-patches
+          \`\`\`
+          EOF
+          )
+
+            TITLE="Sync conflict on fork-patches (${UPSTREAM_TAG})"
+            if [ -n "$EXISTING_ISSUE" ]; then
+              gh issue edit "$EXISTING_ISSUE" --title "$TITLE" --body "$BODY"
+            else
+              gh issue create --title "$TITLE" --body "$BODY" --label sync-conflict
+            fi
+
+            echo "::error::Rebase conflict on fork-patches for ${UPSTREAM_TAG}. See the open sync-conflict issue."
+            exit 1
+          fi
+
+          NEW_FORK_SHA=$(git rev-parse HEAD)
+          if [ "$OLD_FORK_SHA" != "$NEW_FORK_SHA" ]; then
+            echo "fork_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "fork_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Update main and push branches
+        if: steps.check.outputs.needs_sync == 'true'
+        env:
+          UPSTREAM_TAG: ${{ steps.check.outputs.upstream_tag }}
+        run: |
+          git checkout main
+          OLD_MAIN_SHA=$(git rev-parse HEAD)
+          git merge --no-edit "refs/tags/${UPSTREAM_TAG}"
+          NEW_MAIN_SHA=$(git rev-parse HEAD)
+
+          if [ "$OLD_MAIN_SHA" != "$NEW_MAIN_SHA" ]; then
+            git push origin main
+          fi
+          if [ "${{ steps.rebase.outputs.fork_changed }}" = "true" ]; then
+            git push --force-with-lease origin fork-patches
+          fi
+
+      - name: Close resolved conflict issue
+        if: steps.check.outputs.needs_sync == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          UPSTREAM_TAG: ${{ steps.check.outputs.upstream_tag }}
+        run: |
+          EXISTING_ISSUE=$(gh issue list --label sync-conflict --state open --limit 1 --json number --jq '.[0].number // ""')
+          if [ -n "$EXISTING_ISSUE" ]; then
+            gh issue close "$EXISTING_ISSUE" --comment "Synced cleanly to ${UPSTREAM_TAG}."
+          fi
 
       - name: Trigger Build and Release
-        if: steps.version_check.outputs.changed == 'true' || inputs.force_build == true
+        if: steps.check.outputs.needs_sync == 'true' && (steps.check.outputs.has_release == 'false' || inputs.force_build == true)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}

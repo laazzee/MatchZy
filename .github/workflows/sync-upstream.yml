@@ -1,0 +1,162 @@
+name: Sync Upstream
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+    inputs:
+      force_build:
+        description: "Trigger Build and Release even if fork already has a release for this upstream version"
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  sync:
+    name: Sync main and rebase fork-patches
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork-patches
+        uses: actions/checkout@v7
+        with:
+          ref: fork-patches
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Configure Git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/mrc4tt/MatchZy.git || git remote set-url upstream https://github.com/mrc4tt/MatchZy.git
+
+      - name: Check latest upstream release
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          UPSTREAM_TAG=$(gh release list --repo mrc4tt/MatchZy --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName')
+          if [ -z "$UPSTREAM_TAG" ]; then
+            echo "::error::Could not determine latest release tag from mrc4tt/MatchZy."
+            exit 1
+          fi
+          UPSTREAM_VER="${UPSTREAM_TAG#v}"
+          echo "Latest upstream release: $UPSTREAM_TAG (version $UPSTREAM_VER)"
+
+          git fetch upstream "refs/tags/${UPSTREAM_TAG}:refs/tags/${UPSTREAM_TAG}"
+          TAG_SHA=$(git rev-parse "refs/tags/${UPSTREAM_TAG}^{commit}")
+
+          git fetch origin main fork-patches
+          MAIN_SHA=$(git rev-parse origin/main)
+
+          FORK_OK="false"
+          if git merge-base --is-ancestor "$TAG_SHA" origin/fork-patches; then
+            FORK_OK="true"
+          fi
+
+          MAIN_OK="false"
+          if [ "$MAIN_SHA" = "$TAG_SHA" ]; then
+            MAIN_OK="true"
+          fi
+
+          HAS_RELEASE="false"
+          for tag in $(gh release list --limit 100 --json tagName -q '.[].tagName' 2>/dev/null || true); do
+            if [[ "$tag" =~ ^${UPSTREAM_VER//./\\.}\.[0-9]+$ ]]; then
+              HAS_RELEASE="true"
+              break
+            fi
+          done
+
+          NEEDS_SYNC="false"
+          if [ "$MAIN_OK" = "false" ] || [ "$FORK_OK" = "false" ]; then
+            NEEDS_SYNC="true"
+          fi
+
+          if [ "$NEEDS_SYNC" = "false" ] && [ "$HAS_RELEASE" = "true" ] && [ "${{ inputs.force_build }}" != "true" ]; then
+            echo "Already synced to $UPSTREAM_TAG ($TAG_SHA) with existing fork release. Nothing to do."
+          fi
+
+          echo "upstream_tag=$UPSTREAM_TAG" >> "$GITHUB_OUTPUT"
+          echo "upstream_ver=$UPSTREAM_VER" >> "$GITHUB_OUTPUT"
+          echo "tag_sha=$TAG_SHA" >> "$GITHUB_OUTPUT"
+          echo "main_sha=$MAIN_SHA" >> "$GITHUB_OUTPUT"
+          echo "main_ok=$MAIN_OK" >> "$GITHUB_OUTPUT"
+          echo "fork_ok=$FORK_OK" >> "$GITHUB_OUTPUT"
+          echo "has_release=$HAS_RELEASE" >> "$GITHUB_OUTPUT"
+          echo "needs_sync=$NEEDS_SYNC" >> "$GITHUB_OUTPUT"
+
+      - name: Rebase fork-patches onto upstream release
+        id: rebase
+        if: steps.check.outputs.fork_ok == 'false'
+        env:
+          UPSTREAM_TAG: ${{ steps.check.outputs.upstream_tag }}
+        run: |
+          OLD_FORK_SHA=$(git rev-parse origin/fork-patches)
+          git checkout -B fork-patches origin/fork-patches
+
+          if ! git rebase --empty=drop "refs/tags/${UPSTREAM_TAG}"; then
+            CONFLICT_COMMIT=$(git show --no-patch --format="%h %s" REBASE_HEAD 2>/dev/null || echo "unknown")
+            CONFLICT_FILES=$(git diff --name-only --diff-filter=U || true)
+            git rebase --abort
+
+            cat <<EOF >> "$GITHUB_STEP_SUMMARY"
+          ### Rebase conflict on \`fork-patches\` (\`${UPSTREAM_TAG}\`)
+
+          **Conflicting commit:** \`${CONFLICT_COMMIT}\`
+
+          **Conflicting files:**
+          \`\`\`
+          ${CONFLICT_FILES:-unknown}
+          \`\`\`
+
+          ### How to resolve locally
+          \`\`\`bash
+          git fetch upstream --tags
+          git checkout fork-patches
+          git rebase --empty=drop ${UPSTREAM_TAG}
+          # resolve conflicts, then:
+          git push --force-with-lease origin fork-patches
+          \`\`\`
+
+          After pushing \`fork-patches\`, run **Actions → Sync Upstream → Run workflow** (or wait for the next 06:00 UTC run) to update \`main\`.
+          EOF
+
+            echo "::error::Rebase conflict on fork-patches for ${UPSTREAM_TAG}. See the workflow summary for details."
+            exit 1
+          fi
+
+          NEW_FORK_SHA=$(git rev-parse HEAD)
+          if [ "$OLD_FORK_SHA" != "$NEW_FORK_SHA" ]; then
+            echo "fork_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "fork_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Update main and push branches
+        if: steps.check.outputs.needs_sync == 'true'
+        env:
+          TAG_SHA: ${{ steps.check.outputs.tag_sha }}
+          MAIN_SHA: ${{ steps.check.outputs.main_sha }}
+        run: |
+          if [ "${{ steps.check.outputs.main_ok }}" = "false" ]; then
+            git push --force-with-lease="refs/heads/main:${MAIN_SHA}" origin "${TAG_SHA}:refs/heads/main"
+          fi
+          if [ "${{ steps.rebase.outputs.fork_changed }}" = "true" ]; then
+            git push --force-with-lease origin fork-patches
+          fi
+
+      - name: Trigger Build and Release
+        if: steps.rebase.outputs.fork_changed == 'true' || steps.check.outputs.has_release == 'false' || inputs.force_build == true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh workflow run release.yml --ref fork-patches

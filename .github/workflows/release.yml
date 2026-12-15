@@ -9,6 +9,9 @@ on:
       - fork-patches
     paths-ignore:
       - 'FORK_CHANGES.md'
+      - 'FORK_SYNC.md'
+      - '.github/workflows/sync-upstream.yml'
+      - '.github/workflows/create-pr-branch.yml'
   workflow_dispatch:
 
 concurrency:
